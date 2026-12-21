@@ -54,7 +54,7 @@ export const indentStateField = StateField.define<DecorationSetWithIntervals>({
 	 */
 	update(currentValue: DecorationSetWithIntervals, tr: Transaction): DecorationSetWithIntervals {
 		let needUpdate = false;
-		// in case of container resize or settings update
+		// in case of settings or frontmatter update
 		for (const e of tr.effects) {
 			if (e.is(updateNeededNotificationEffect)) {
 				needUpdate = true;
@@ -135,11 +135,6 @@ function getDecorationSet(state: EditorState): DecorationSetWithIntervals {
 
 	const builder = new RangeSetBuilder<Decoration>();
 
-	const el = document.querySelector(".workspace-leaf.mod-active .cm-content");
-	if (el === null) return { decorations: Decoration.none, intervals: [] };
-
-	const containerWidth = parseInt(getComputedStyle(el).width);
-
 	const intervals: [number, number][] = [];
 
 	for (const [index, heading] of headings.entries()) {
@@ -156,10 +151,10 @@ function getDecorationSet(state: EditorState): DecorationSetWithIntervals {
 		const dataStyles =
 			`left:${pxForDataLine}px;` +
 			// we indent on the left side, so we need to reduce the width of the line also
-			`width:${containerWidth - pxForDataLine}px;`;
+			`width:calc(100% - ${pxForDataLine}px);`;
 
 		const headingStyles =
-			`left:${pxForHeadingLine}px;` + `width:${containerWidth - pxForHeadingLine}px;`;
+			`left:${pxForHeadingLine}px;` + `width:calc(100% - ${pxForHeadingLine}px);`;
 
 		builder.add(
 			headingLine.from,
@@ -200,7 +195,7 @@ export const indentEmbedsPlugin = ViewPlugin.fromClass(
 		}
 
 		update(update: ViewUpdate) {
-			// in case of container resize or settings update
+			// in case of settings or frontmatter update
 			for (const tr of update.transactions) {
 				for (const e of tr.effects) {
 					if (e.is(updateNeededNotificationEffect)) {
@@ -221,9 +216,6 @@ export const indentEmbedsPlugin = ViewPlugin.fromClass(
 				write: (measure: any, view: EditorView) => {
 					const { intervals } = view.state.field(indentStateField);
 					const dom = this.view.dom;
-					const el = document.querySelector(".workspace-leaf.mod-active .cm-content");
-					if (el === null) return;
-					const containerWidth = parseInt(getComputedStyle(el).width);
 
 					// Callouts, tables, math blocks.
 					// In DOM they are translated to <div> tags.
@@ -244,7 +236,7 @@ export const indentEmbedsPlugin = ViewPlugin.fromClass(
 						);
 						prevIntervalIndex = intervalIndex;
 						embed.style.left = `${offset}px`;
-						embed.style.width = `${containerWidth - offset}px`;
+						embed.style.width = `calc(100% - ${offset}px)`;
 					}
 
 					// Local images and embedded files.
@@ -262,7 +254,7 @@ export const indentEmbedsPlugin = ViewPlugin.fromClass(
 						prevIntervalIndex = intervalIndex;
 						embed.style.position = "relative";
 						embed.style.left = `${offset}px`;
-						embed.style.width = `${containerWidth - offset}px`;
+						embed.style.width = `calc(100% - ${offset}px)`;
 					}
 
 					// Images linked from internet ![image](https://google.com/someimage.jpg).
@@ -280,7 +272,7 @@ export const indentEmbedsPlugin = ViewPlugin.fromClass(
 						prevIntervalIndex = intervalIndex;
 						img.style.position = "relative";
 						img.style.left = `${offset}px`;
-						img.style.maxWidth = `${containerWidth - offset}px`;
+						img.style.maxWidth = `calc(100% - ${offset}px)`;
 					}
 				}
 			});
@@ -324,37 +316,8 @@ function findIntervalOffset(
 /**
  * Notification effect which is sent to indentStateField and to indentEmbedsPlugin so that they do the updates.
  * It is sent by:
- *  (1) resizeNotificationPlugin when size of the editor changes,
- *  (2) saveSettings() when settings are changed.
- * It is needed because Obsidian and CM do not provide ways (flag etc.) to check that editor size or settings have changed.
- * Regarding editor size: there is only ViewUpdate.geometryChanged available in the ViewPlugin (and not in StateField by design).
+ *  (1) saveSettings() when settings are changed,
+ *  (2) the frontmatter change handler when indentation is toggled for a note.
+ * It is needed because Obsidian and CM do not provide ways (flag etc.) to check that settings have changed.
  */
 export const updateNeededNotificationEffect = StateEffect.define<void>();
-
-/**
- * ViewPlugin that watches for DOM size changes and dispatches update notifications.
- */
-export const resizeNotificationPlugin = ViewPlugin.define((view) => {
-	let resizeTimeout: number | undefined;
-
-	const observer = new ResizeObserver((entries) => {
-		clearTimeout(resizeTimeout);
-
-		// When user changes size by dragging window border, the browser can fire dozens of ResizeObserver callbacks per
-		// second. Using a small debounce (100 ms) so transaction is only dispatched when resizing “settles” a bit.
-		resizeTimeout = window.setTimeout(() => {
-			view.dispatch({
-				effects: updateNeededNotificationEffect.of()
-			});
-		}, 100);
-	});
-
-	// Observe the editor's root DOM node
-	observer.observe(view.dom);
-
-	return {
-		destroy() {
-			observer.disconnect();
-		}
-	};
-});
