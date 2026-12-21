@@ -3,7 +3,6 @@ import { MarkdownView, Plugin, TFile } from "obsidian";
 import {
 	indentEmbedsPlugin,
 	indentStateField,
-	resizeNotificationPlugin,
 	updateNeededNotificationEffect
 } from "./editingMode";
 import { RenderedModeIndenter } from "./renderedMode";
@@ -31,7 +30,6 @@ export default class HeadingIndent extends Plugin {
 		// Register editor extensions for editing mode
 		this.registerEditorExtension(indentStateField);
 		this.registerEditorExtension(indentEmbedsPlugin);
-		this.registerEditorExtension(resizeNotificationPlugin);
 
 		// Register post-processor for reading view and PDF export
 		this.registerMarkdownPostProcessor((element, _context) => {
