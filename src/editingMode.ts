@@ -67,14 +67,8 @@ export const indentStateField = StateField.define<DecorationSetWithIntervals>({
 			needUpdate = true;
 		}
 
-		if(needUpdate){
-			const newValue = getDecorationSet(tr.state);
-			const isIndentEnabled = getFrontmatterListener().isIndentEnabled();
-			const newHasDecorations = newValue.decorations.size > 0;
-			if(isIndentEnabled && !newHasDecorations)
-				return currentValue;
-			else
-				return newValue;
+		if (needUpdate) {
+			return getDecorationSet(tr.state);
 		}
 		return currentValue;
 	},
